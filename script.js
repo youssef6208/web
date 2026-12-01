@@ -1,17 +1,21 @@
 const cards=[...document.querySelectorAll('.product-card')];const filters=[...document.querySelectorAll('.filter')];const search=document.getElementById('search');const empty=document.getElementById('empty');let current='all';function apply(){const q=search.value.trim().toLowerCase();let count=0;cards.forEach(card=>{const matchCategory=current==='all'||card.dataset.category===current;const matchText=card.dataset.name.includes(q);card.hidden=!(matchCategory&&matchText);if(!card.hidden)count++});empty.hidden=count!==0}filters.forEach(btn=>btn.addEventListener('click',()=>{filters.forEach(b=>b.classList.remove('active'));btn.classList.add('active');current=btn.dataset.filter;apply()}));search.addEventListener('input',apply);const toast=document.getElementById('toast');let toastTimer;
 const CART_KEY='tmMedicalCart';
-let cart=[];try{cart=JSON.parse(localStorage.getItem(CART_KEY)||'[]')}catch(e){cart=[]}
+const productPrices={};
+document.querySelectorAll('.add-btn').forEach(btn=>{const priceText=btn.closest('.product-info').querySelector('.price')?.textContent||'0';productPrices[btn.dataset.name]=Number(priceText.replace(/[^0-9]/g,''))||0;});
+let cart=[];try{cart=JSON.parse(localStorage.getItem(CART_KEY)||'[]');if(!Array.isArray(cart))cart=[];cart=cart.map(item=>({...item,qty:Number(item.qty)||1,price:Number(item.price)||productPrices[item.name]||0}));}catch(e){cart=[]}
+function money(value){return new Intl.NumberFormat('en-US').format(value)+' جنيه'}
 function saveCart(){localStorage.setItem(CART_KEY,JSON.stringify(cart));renderCart()}
 function renderCart(){
  const host=document.getElementById('cart-items');if(!host)return;
- const count=cart.reduce((n,item)=>n+item.qty,0);
+ const count=cart.reduce((n,item)=>n+item.qty,0),total=cart.reduce((n,item)=>n+item.qty*item.price,0);
  document.getElementById('cart-count').textContent=count;
  document.getElementById('cart-total-count').textContent=`${count} منتجات`;
  if(!cart.length){host.innerHTML='<p class="cart-empty">السلة فارغة حاليًا. أضف المنتجات التي تريد طلبها.</p>'}
- else{host.innerHTML=cart.map((item,i)=>`<div class="cart-row"><strong>${item.name}</strong><div class="cart-controls"><button type="button" data-action="minus" data-index="${i}" aria-label="تقليل الكمية">−</button><span>${item.qty}</span><button type="button" data-action="plus" data-index="${i}" aria-label="زيادة الكمية">+</button><button type="button" class="cart-remove" data-action="remove" data-index="${i}">حذف</button></div></div>`).join('')}
+ else{host.innerHTML=cart.map((item,i)=>`<div class="cart-row"><div class="cart-product-info"><strong>${item.name}</strong><span class="cart-unit-price">سعر القطعة: ${money(item.price)}</span><span class="cart-subtotal">الإجمالي: ${money(item.qty*item.price)}</span></div><div class="cart-controls"><button type="button" data-action="minus" data-index="${i}" aria-label="تقليل الكمية">−</button><span>${item.qty}</span><button type="button" data-action="plus" data-index="${i}" aria-label="زيادة الكمية">+</button><button type="button" class="cart-remove" data-action="remove" data-index="${i}">حذف</button></div></div>`).join('')}
+ document.getElementById('cart-grand-total').textContent=money(total);
  const checkout=document.getElementById('checkout-link');checkout.style.opacity=cart.length?'1':'.5';checkout.setAttribute('aria-disabled',cart.length?'false':'true');
 }
-document.querySelectorAll('.add-btn').forEach(btn=>btn.addEventListener('click',()=>{const name=btn.dataset.name;const found=cart.find(item=>item.name===name);if(found)found.qty++;else cart.push({name,qty:1});saveCart();const old=btn.textContent;btn.textContent='✓';setTimeout(()=>btn.textContent=old,700)}));
+document.querySelectorAll('.add-btn').forEach(btn=>btn.addEventListener('click',()=>{const name=btn.dataset.name,price=productPrices[name]||0;const found=cart.find(item=>item.name===name);if(found){found.qty++;found.price=price||found.price}else cart.push({name,qty:1,price});saveCart();const old=btn.textContent;btn.textContent='✓';setTimeout(()=>btn.textContent=old,700)}));
 document.getElementById('cart-items').addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b)return;const i=Number(b.dataset.index);if(b.dataset.action==='plus')cart[i].qty++;if(b.dataset.action==='minus')cart[i].qty--;if(b.dataset.action==='remove'||cart[i].qty<=0)cart.splice(i,1);saveCart()});
 document.getElementById('clear-cart').addEventListener('click',()=>{cart=[];saveCart()});
 document.getElementById('checkout-link').addEventListener('click',e=>{if(!cart.length)e.preventDefault()});renderCart();const menu=document.querySelector('.menu-toggle');const nav=document.querySelector('.nav nav');menu.addEventListener('click',()=>nav.classList.toggle('open'));nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>nav.classList.remove('open')));document.getElementById('year').textContent=new Date().getFullYear();

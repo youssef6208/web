@@ -20,7 +20,7 @@
 <label>الاسم بالكامل<input name="customerName" type="text" autocomplete="name" required placeholder="اكتب اسمك"></label>
 <label>رقم الهاتف<input name="customerPhone" type="tel" autocomplete="tel" required placeholder="مثال: 010xxxxxxxx"></label>
 <label>ملاحظات إضافية (اختياري)<textarea name="notes" placeholder="اكتب أي تفاصيل أو موعد مناسب للتواصل"></textarea></label>
-<div class="notice">هذا تأكيد حجز وطلب تواصل فقط، وليس عملية دفع إلكتروني. سيتم التواصل معك لتأكيد السعر والتوافر وتفاصيل الحجز.</div>
+<div class="notice">الأسعار المعروضة أسعار مقترحة وقد تختلف حسب الموديل والمواصفات والتوافر. هذا تأكيد حجز وطلب تواصل فقط، وليس عملية دفع إلكتروني.</div>
 <button class="booking-submit" type="submit">تأكيد الحجز عبر واتساب</button>
 </form>
 <p id="form-message" role="status"></p><a class="booking-back" href="index.html">العودة إلى الصفحة الرئيسية</a>
@@ -28,15 +28,16 @@
 <script>
 const form=document.getElementById('booking-form'),message=document.getElementById('form-message');
 const orderItems=document.getElementById('order-items');let orderCart=[];try{orderCart=JSON.parse(localStorage.getItem('tmMedicalCart')||'[]')}catch(e){orderCart=[]}
-if(orderCart.length){orderItems.innerHTML='<ul>'+orderCart.map(x=>`<li>${escapeHtml(x.name)} — الكمية: ${Number(x.qty)||1}</li>`).join('')+'</ul>'}else{orderItems.textContent='السلة فارغة. ارجع للمنتجات وأضف ما تريد حجزه.'}
+const cartTotal=orderCart.reduce((sum,x)=>sum+(Number(x.price)||0)*(Number(x.qty)||1),0);const money=value=>new Intl.NumberFormat('en-US').format(value)+' جنيه';
+if(orderCart.length){orderItems.innerHTML='<ul>'+orderCart.map(x=>`<li>${escapeHtml(x.name)} — سعر القطعة: ${money(Number(x.price)||0)} — الكمية: ${Number(x.qty)||1} — الإجمالي: ${money((Number(x.price)||0)*(Number(x.qty)||1))}</li>`).join('')+'</ul><p><strong>الإجمالي الكلي: '+money(cartTotal)+'</strong></p>'}else{orderItems.textContent='السلة فارغة. ارجع للمنتجات وأضف ما تريد حجزه.'}
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 form.addEventListener('submit',e=>{
  e.preventDefault();if(!orderCart.length){message.textContent='السلة فارغة. أضف منتجًا واحدًا على الأقل قبل تأكيد الحجز.';message.style.color='#a34c4c';return;}if(!form.reportValidity())return;
  const data=new FormData(form),orderId='TM-'+Date.now().toString().slice(-8);
- const order={id:orderId,createdAt:new Date().toISOString(),customerName:String(data.get('customerName')).trim(),customerPhone:String(data.get('customerPhone')).trim(),notes:String(data.get('notes')||'').trim(),items:orderCart.map(item=>({name:String(item.name),qty:Number(item.qty)||1})),status:'حجز جديد'};
+ const order={id:orderId,createdAt:new Date().toISOString(),customerName:String(data.get('customerName')).trim(),customerPhone:String(data.get('customerPhone')).trim(),notes:String(data.get('notes')||'').trim(),items:orderCart.map(item=>({name:String(item.name),qty:Number(item.qty)||1,price:Number(item.price)||0,subtotal:(Number(item.price)||0)*(Number(item.qty)||1)})),total:cartTotal,status:'حجز جديد'};
  let savedOrders=[];try{savedOrders=JSON.parse(localStorage.getItem('tmMedicalOrders')||'[]');if(!Array.isArray(savedOrders))savedOrders=[]}catch(err){savedOrders=[]}savedOrders.unshift(order);
  try{localStorage.setItem('tmMedicalOrders',JSON.stringify(savedOrders))}catch(err){message.textContent='تعذر حفظ الحجز في سجل المتصفح.';message.style.color='#a34c4c';return}
- const lines=order.items.map((item,i)=>`${i+1}- ${item.name} | الكمية: ${item.qty}`).join('\n');
+ const lines=order.items.map((item,i)=>`${i+1}- ${item.name} | سعر القطعة: ${money(item.price)} | الكمية: ${item.qty} | الإجمالي: ${money(item.subtotal)}`).join('\n');
  const text=`طلب تأكيد حجز جديد من TM Medical Store\nرقم الحجز: ${orderId}\n\nالاسم: ${order.customerName}\nرقم الهاتف: ${order.customerPhone}\n\nالمنتجات المطلوبة:\n${lines}\n\nملاحظات: ${order.notes||'لا توجد'}\n\nيرجى التواصل مع العميل لتأكيد التوافر والسعر.`;
  window.open('https://wa.me/201040779737?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');localStorage.removeItem('tmMedicalCart');
  message.textContent=`تم حفظ الحجز برقم ${orderId} وفتح واتساب لإرسال التفاصيل.`;message.style.color='#557985';
